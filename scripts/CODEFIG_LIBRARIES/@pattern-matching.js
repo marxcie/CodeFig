@@ -11,13 +11,13 @@
 // | Input | Meaning |
 // |-------|---------|
 // | text | Names containing that text (case-insensitive) |
-// | `V4/*/Primary` | `*` matches any characters (CodeFig extension) |
+// | `V4/*/Primary` | `*` matches any characters (CodeFig extension). A `*` in the replacement pastes back what the matching `*` in the find caught, by position. |
 // | `(\\w+)-(\\d+)` | Regular expression — only when use-regex is on |
 // | (blank find) | Replaces the entire name |
 //
 // ### Replacement tokens
 //
-// `$&` whole match · `$1` `$2` capture groups (regex only) · `$n` / `$nn` ascending · `$N` / `$NN` descending
+// `*` caught by the same-position `*` in the find (wildcards only) · `$&` whole match · `$1` `$2` capture groups (`$1` is the first `*` in wildcard mode) · `$n` / `$nn` ascending · `$N` / `$NN` descending
 //
 // ## Exported functions
 //
@@ -102,7 +102,8 @@ function patternToRegex(pattern, opts) {
     // Un-escape \* rather than converting a bare *: escapeWildcards has already turned
     // * into \*, so /\*/ would match the escaped form and produce \.* ("zero or more
     // literal dots"), killing every wildcard. Same correction as commit 55197f7.
-    source = escapeWildcards(p).replace(/\\\*/g, '.*');
+    // renameByPattern sets captureWildcards so each * can be read back in the replacement.
+    source = escapeWildcards(p).replace(/\\\*/g, o.captureWildcards ? '(.*)' : '.*');
   } else {
     source = escapeWildcards(p);
   }
@@ -149,7 +150,10 @@ function renameByPattern(name, find, replace, index, total, opts) {
     });
   }
 
-  var regex = patternToRegex(findPattern, opts);
+  // In wildcard mode the nth * in the replacement takes whatever the nth * in the find
+  // matched, so "V4/*/Primary" -> "V5/*/Main" keeps the middle segment.
+  var wildcard = patternMode(findPattern, opts) === 'wildcard';
+  var regex = patternToRegex(findPattern, wildcard ? Object.assign({}, opts, { captureWildcards: true }) : opts);
   var out = '';
   var lastEnd = 0;
   var matched = false;
@@ -162,12 +166,25 @@ function renameByPattern(name, find, replace, index, total, opts) {
   while ((match = regex.exec(text)) !== null) {
     matched = true;
     out += text.slice(lastEnd, match.index);
-    out += applyFigmaPlaceholders(replacePattern, {
+
+    var ctx = {
       fullMatch: match[0],
       groups: match.slice(1),
       index: i,
       total: t
-    });
+    };
+
+    if (wildcard && replacePattern.indexOf('*') !== -1) {
+      // Captured text goes in as-is, so a $ inside a matched name is never expanded.
+      // A * past the last captured one stays a literal asterisk.
+      var pieces = replacePattern.split('*');
+      for (var k = 0; k < pieces.length; k++) {
+        out += applyFigmaPlaceholders(pieces[k], ctx);
+        if (k < pieces.length - 1) out += k < ctx.groups.length ? ctx.groups[k] : '*';
+      }
+    } else {
+      out += applyFigmaPlaceholders(replacePattern, ctx);
+    }
     lastEnd = match.index + match[0].length;
     if (match[0] === '') regex.lastIndex++; // zero-length match: step forward or loop forever
   }

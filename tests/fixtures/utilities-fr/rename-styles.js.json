@@ -35,7 +35,7 @@
   },
   {
     "type": "paragraph",
-    "text": "Leave **Search for** empty to replace the whole name. In the replacement, `$&` is the text that\nmatched, `$1` a capture group, `$n` counts up and `$N` counts down."
+    "text": "Leave **Search for** empty to replace the whole name. In the replacement, each `*` is the text the matching `*` in **Search for** caught, `$&` is the text that\nmatched, `$1` a capture group, `$n` counts up and `$N` counts down."
   },
   {
     "type": "field",

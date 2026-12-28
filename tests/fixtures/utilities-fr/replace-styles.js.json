@@ -44,7 +44,7 @@
   },
   {
     "type": "paragraph",
-    "text": "Leave **Search for** empty to replace the whole name. In the replacement, `$&` is the text that\nmatched, and `$1` `$2` are capture groups when **Use regular expression** is on."
+    "text": "Leave **Search for** empty to replace the whole name. In the replacement, each `*` is the text the matching `*` in **Search for** caught, `$&` is the text that\nmatched, and `$1` `$2` are capture groups when **Use regular expression** is on."
   },
   {
     "type": "field",

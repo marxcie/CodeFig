@@ -40,6 +40,7 @@
     <script id="config-ui-js">/* generated at build time from src/config-ui/ - do not edit */</script>
     <script id="import-resolver-js">/* generated at build time from src/import-resolver.js - do not edit */</script>
     <script id="style-scoper-js">/* generated at build time from src/style-scoper.js - do not edit */</script>
+    <script id="image-warp-js">/* generated at build time from src/image-warp.js - do not edit */</script>
     <style id="app-css">/* generated at build time from src/ui.css - do not edit */</style>
   </head>
   <body>
@@ -6811,6 +6812,34 @@
           structureSyncTimeout = null;
         }
         syncScriptStructureFromEditor();
+      });
+
+      // Image warp service: 3D transform runs in the sandbox, which has no canvas, so it sends the
+      // bytes here to be decoded, resampled through its matrix and encoded as a PNG.
+      window.addEventListener('message', function (event) {
+        var msg = event.data && event.data.pluginMessage;
+        if (!msg || msg.type !== 'CODEFIG_IMAGE_WARP') return;
+        function reply(payload) {
+          window.parent.postMessage({ pluginMessage: Object.assign({ type: 'CODEFIG_IMAGE_WARP_RESULT', id: msg.id }, payload) }, '*');
+        }
+        (async function () {
+          var bitmap = await createImageBitmap(new Blob([msg.bytes]));
+          var src = document.createElement('canvas');
+          src.width = bitmap.width;
+          src.height = bitmap.height;
+          var sctx = src.getContext('2d');
+          sctx.drawImage(bitmap, 0, 0);
+          var pixels = sctx.getImageData(0, 0, bitmap.width, bitmap.height).data;
+          var warped = window.CodeFigImageWarp.warp(pixels, bitmap.width, bitmap.height, msg.width, msg.height, msg.matrix);
+          var out = document.createElement('canvas');
+          out.width = msg.width;
+          out.height = msg.height;
+          out.getContext('2d').putImageData(new ImageData(warped, msg.width, msg.height), 0, 0);
+          var blob = await new Promise(function (resolve) { out.toBlob(resolve, 'image/png'); });
+          reply({ bytes: new Uint8Array(await blob.arrayBuffer()) });
+        })().catch(function (error) {
+          reply({ error: String(error && error.message || error) });
+        });
       });
 
       // Message handling

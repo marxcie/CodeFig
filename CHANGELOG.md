@@ -19,7 +19,19 @@ a plain statement of the new default.
 
 ## [Unreleased]
 
-Nothing yet. Add entries here as changes land, then rename this heading to the version at release.
+### Added
+
+- **Rasterize layers** renders the selected layers to high-resolution images, shaders and effects included. Each image is grouped with its original, which is hidden by default. Layers with shader effects, and shader fills, render at 1x so their pattern matches the canvas.
+- **3D transform** now moves image fills with the shape, in true perspective. Without perspective, or with a slight one, the original image is kept and placed flat. Under visible perspective the image is baked into one new bitmap with the perspective in it, up to 2x the shape's size, and the shape keeps a single image fill. That needs the plugin window open, and it falls back to a flat placement if the window does not answer. Tiled images and gradients stay flat.
+- **3D transform** keeps a frame's clipping. A frame whose content spills past its edge now masks it with its own outline, so a rounded card with an oversized image stays inside the card. What the frame hides no longer counts when the pivot and field of view are worked out, so an oversized image does not shift the rotation. A Glass effect on a frame is dropped, because it made the frame's fills render at 20% opacity.
+- **3D transform** has a Back face switch, off by default. Extruded shapes now get only a Front face and a Side face unless it is on. The Side face of an image-only shape stretches the image along the extrusion, darkened.
+- **3D transform** rotations accept `n`, the layer number, next to `i`. It counts the selected layers in stacking order from 0 at the bottom, and a frame shares one number with the layers inside it. `20 * n` in Rotate X turns each selected layer 20 degrees further than the one below it, with no copies needed. Before, `i` was the only variable, so a formula like `20 * i` did nothing unless Copies was above 0.
+- **3D transform** keeps the structure of the frames it takes apart. Each frame comes back as a group with its own name, nested the way the frames were, instead of one flat group of loose shapes. A frame that had auto layout stacks its items so the first one sits at the top of the Layers panel, as it did before.
+
+### Changed
+
+- **Rename styles, Replace styles, Rename variables and Replace variables:** a `*` in **Replace with** now pastes back what the same-position `*` in **Search for** matched. `heading (Inter)/*/SemiBold` → `heading (Instrument Serif)/*/Regular` keeps the size segment, where before it asked for a style literally named `*` and matched nothing. A `*` with no counterpart in Search for, and any `*` when Search for is empty, still stays a literal asterisk.
+- **Frame or auto layout selected** now always wraps the selection in a new frame or auto-layout frame, including when a selected node is already a frame. Before, Wrap in frame skipped frames, and Wrap in auto layout converted a selected frame in place instead of wrapping it.
 
 ---
 

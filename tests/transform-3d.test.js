@@ -18,7 +18,7 @@ function load() {
   const fn = new Function(
     'figma',
     'window',
-    source + '\nreturn { prepareTargets, groupResultSets, buildCamera, projectPoint, transformNetwork, remapLoop, networkOrigin, parseExpression, copyOffsets, buildSideNetwork, frontFacesCamera };'
+    source + '\nreturn { prepareTargets, regroupFrames, groupResultSets, buildCamera, projectPoint, transformNetwork, remapLoop, networkOrigin, parseExpression, copyOffsets, buildSideNetwork, frontFacesCamera, canvasToUnit, affineFitError, homographyFromUnitSquare, invert3, multiply3, imagePlacement, warpImagePaints, multiplyMatrix, applyMatrix };'
   );
   const out = fn(stub, {});
   out.stub = stub;
@@ -169,6 +169,15 @@ test('a formula in i gives each copy its own value, with the original at i = 0',
   assert.deepStrictEqual(series(45), [45, 45, 45, 45]);
 });
 
+test('n is the layer number, allowed only where it is asked for', () => {
+  const rot = lib.parseExpression('20 * n + 5i', 'Rotate X', true);
+  assert.deepStrictEqual([0, 1, 2].map((n) => rot(0, n)), [0, 20, 40]);
+  assert.strictEqual(rot(2, 3), 70);
+  assert.strictEqual(lib.parseExpression('-20n', 'Rotate X', true)(0, 2), -40);
+  assert.strictEqual(lib.parseExpression('20 * i', 'Rotate X', true)(0), 0);
+  assert.throws(() => lib.parseExpression('20 * n', 'Distance'), /Distance/);
+});
+
 test('a malformed formula is refused with the field name', () => {
   assert.throws(() => lib.parseExpression('abc', 'Distance'), /Distance/);
   assert.throws(() => lib.parseExpression('3 +', 'Angle'), /Angle/);
@@ -283,6 +292,8 @@ function fakeNode(type, name, x, y, extra) {
   node.remove = function () {
     node.parent.children.splice(node.parent.children.indexOf(node), 1);
     node.parent = null;
+    // Figma throws on any read of a removed node, so the fake does too.
+    Object.defineProperty(node, 'name', { get() { throw new Error('in get_name: The node does not exist'); } });
   };
   node.resize = function (w, h) { node.width = w; node.height = h; };
   return node;
@@ -512,4 +523,162 @@ test('a hidden text layer is flattened and stays hidden', async () => {
   await env.prepareTargets([text], targets, []);
   assert.strictEqual(targets.length, 1);
   assert.strictEqual(targets[0].visible, false);
+});
+
+/** A node standing in for a placed vector whose outline spans the projected unit square. */
+function placedNode(cam, matrix, w, h, fills) {
+  const xs = [];
+  const ys = [];
+  [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([u, v]) => {
+    const abs = lib.applyMatrix(matrix, u * w, v * h);
+    const p = lib.projectPoint(cam, abs.x, abs.y, 0, 0, 0);
+    xs.push(p.x);
+    ys.push(p.y);
+  });
+  const x0 = Math.min(...xs);
+  const y0 = Math.min(...ys);
+  return {
+    width: Math.max(...xs) - x0,
+    height: Math.max(...ys) - y0,
+    absoluteTransform: [[1, 0, x0], [0, 1, y0]],
+    fills,
+    corner(u, v) {
+      const abs = lib.applyMatrix(matrix, u * w, v * h);
+      const p = lib.projectPoint(cam, abs.x, abs.y, 0, 0, 0);
+      return { x: (p.x - x0) / this.width, y: (p.y - y0) / this.height };
+    }
+  };
+}
+
+test('without perspective, an image keeps every corner of itself on the matching corner of the outline', async () => {
+  const w = 160;
+  const h = 90;
+  const matrix = [[1, 0, 40], [0, 1, 25]];
+  const cam = lib.buildCamera(25, -35, 20, 0, 120, 70, 160);
+  const paint = { type: 'IMAGE', imageHash: 'h', scaleMode: 'CROP', imageTransform: [[1, 0, 0], [0, 1, 0]] };
+  const node = placedNode(cam, matrix, w, h, [paint]);
+
+  const placements = [await lib.imagePlacement(paint, w, h)];
+  lib.warpImagePaints(node, placements, lib.canvasToUnit(cam, matrix, w, h, 0), false);
+
+  const T = node.fills[0].imageTransform;
+  assert.strictEqual(node.fills[0].scaleMode, 'CROP');
+  [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([u, v]) => {
+    const c = node.corner(u, v);
+    const img = lib.applyMatrix(T, c.x, c.y);
+    near(img.x, u, 1e-6);
+    near(img.y, v, 1e-6);
+  });
+});
+
+test('Fill and Fit placements match what Figma draws for an image of another shape', async () => {
+  const size = { width: 400, height: 100 };
+  lib.stub.getImageByHash = () => ({ getSizeAsync: async () => size });
+
+  // A 100 by 100 node showing a 400 by 100 image: Fill crops the sides, Fit letterboxes.
+  const fill = await lib.imagePlacement({ type: 'IMAGE', imageHash: 'h', scaleMode: 'FILL' }, 100, 100);
+  near(fill[0][0], 0.25);
+  near(fill[0][2], 0.375);
+  near(fill[1][1], 1);
+  near(fill[1][2], 0);
+
+  const fit = await lib.imagePlacement({ type: 'IMAGE', imageHash: 'h', scaleMode: 'FIT' }, 100, 100);
+  near(fit[0][0], 1);
+  near(fit[1][1], 4);
+  near(fit[1][2], -1.5);
+});
+
+test('tiled, rotated and non-image paints are left alone', async () => {
+  assert.strictEqual(await lib.imagePlacement({ type: 'IMAGE', imageHash: 'h', scaleMode: 'TILE' }, 10, 10), null);
+  assert.strictEqual(await lib.imagePlacement({ type: 'IMAGE', imageHash: 'h', scaleMode: 'FILL', rotation: 90 }, 10, 10), null);
+  assert.strictEqual(await lib.imagePlacement({ type: 'SOLID', color: { r: 0, g: 0, b: 0 } }, 10, 10), null);
+});
+
+test('an edge-on shape has no image mapping instead of a broken one', () => {
+  const cam = lib.buildCamera(0, 90, 0, 0, 50, 50, 100);
+  assert.strictEqual(lib.canvasToUnit(cam, [[1, 0, 0], [0, 1, 0]], 100, 100, 0), null);
+});
+
+test('the flat fit is exact without perspective and drifts more the harder perspective bends it', () => {
+  const m = [[1, 0, 0], [0, 1, 0]];
+  const flat = lib.buildCamera(0, 40, 10, 0, 500, 250, 1000);
+  assert.ok(lib.affineFitError(flat, m, 1000, 500, 0) < 1e-6);
+  const mild = lib.affineFitError(lib.buildCamera(10, 0, 0, 20, 500, 250, 1000), m, 1000, 500, 0);
+  const hard = lib.affineFitError(lib.buildCamera(55, -10, 0, 35, 500, 250, 1000), m, 1000, 500, 0);
+  assert.ok(hard > mild && mild > 0);
+});
+
+test('the homography sends the unit square onto the projected corners, and its inverse comes back', () => {
+  const cam = lib.buildCamera(55, -10, 5, 35, 500, 250, 1000);
+  const m = [[1, 0, 0], [0, 1, 0]];
+  const corners = [[0, 0], [1000, 0], [1000, 500], [0, 500]].map(([x, y]) => lib.projectPoint(cam, x, y, 0, 0, 0));
+  const H = lib.homographyFromUnitSquare(corners);
+  const apply = (M, x, y) => {
+    const w = M[6] * x + M[7] * y + M[8];
+    return { x: (M[0] * x + M[1] * y + M[2]) / w, y: (M[3] * x + M[4] * y + M[5]) / w };
+  };
+  [[0, 0], [1, 0], [1, 1], [0, 1]].forEach(([u, v], i) => {
+    const p = apply(H, u, v);
+    near(p.x, corners[i].x, 1e-6);
+    near(p.y, corners[i].y, 1e-6);
+  });
+
+  // The middle of the shape lands where the camera puts it, not at the middle of the corners.
+  const centre = lib.projectPoint(cam, 500, 250, 0, 0, 0);
+  const viaH = apply(H, 0.5, 0.5);
+  near(viaH.x, centre.x, 1e-6);
+  near(viaH.y, centre.y, 1e-6);
+
+  const back = apply(lib.invert3(H), centre.x, centre.y);
+  near(back.x, 0.5, 1e-9);
+  near(back.y, 0.5, 1e-9);
+});
+
+test('image warp resamples through a matrix and leaves what falls outside transparent', () => {
+  const { warp } = require('../src/image-warp.js');
+  // A 2 by 1 image, red then blue, drawn into a 4 by 2 output through the identity.
+  const src = new Uint8ClampedArray([255, 0, 0, 255, 0, 0, 255, 255]);
+  const out = warp(src, 2, 1, 4, 2, [0.25, 0, 0, 0, 0.5, 0, 0, 0, 1]);
+  assert.deepStrictEqual(Array.from(out.slice(0, 4)), [255, 0, 0, 255]);
+  assert.deepStrictEqual(Array.from(out.slice(12, 16)), [0, 0, 255, 255]);
+
+  // Shifted half the image to the right, the left half of the output has nothing to show.
+  const shifted = warp(src, 2, 1, 4, 2, [0.25, 0, -0.5, 0, 0.5, 0, 0, 0, 1]);
+  assert.strictEqual(shifted[3], 0);
+  assert.strictEqual(shifted[15], 255);
+});
+
+test('an auto layout frame stacks its first item on top, and each frame comes back as a named group', async () => {
+  const env = load();
+  wireFigma(env);
+  env.stub.group = (items, parent, index) => {
+    const g = fakeNode('GROUP', 'Group', 0, 0);
+    parent.insertChild(index, g);
+    items.forEach((n, k) => g.insertChild(k, n));
+    return g;
+  };
+  const page = fakePage();
+  const list = fakeNode('FRAME', 'List', 100, 100, { layoutMode: 'VERTICAL' });
+  page.insertChild(0, list);
+  const card = fakeNode('FRAME', 'Card', 100, 50, { fills: [{ type: 'SOLID', visible: true }] });
+  list.insertChild(0, card);
+  card.insertChild(0, fakeNode('RECTANGLE', 'Icon', 10, 10));
+  card.insertChild(1, fakeNode('RECTANGLE', 'Title', 10, 10));
+  list.insertChild(1, fakeNode('RECTANGLE', 'Second', 100, 50));
+
+  const targets = [];
+  const frames = [];
+  await env.prepareTargets([list], targets, [], [], false, null, null, null, frames);
+
+  // children[0] is the first list item, so it is the last (frontmost) child once stacked
+  assert.deepStrictEqual(page.children.map((n) => n.name), ['Second', 'Card', 'Icon', 'Title']);
+  assert.deepStrictEqual(frames.map((f) => f.name), ['Card', 'List']);
+
+  env.regroupFrames(targets.slice(), frames);
+  assert.deepStrictEqual(page.children.map((n) => n.name), ['List']);
+  const listGroup = page.children[0];
+  assert.deepStrictEqual(listGroup.children.map((n) => n.name), ['Second', 'Card']);
+  const cardGroup = listGroup.children[1];
+  assert.strictEqual(cardGroup.type, 'GROUP');
+  assert.deepStrictEqual(cardGroup.children.map((n) => n.name), ['Card', 'Icon', 'Title']);
 });

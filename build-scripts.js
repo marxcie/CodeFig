@@ -5,6 +5,7 @@ const { inlineConfigUI } = require('./build-config-ui.js');
 const { inlineBezier } = require('./build-bezier.js');
 const { inlineImportResolver } = require('./build-import-resolver.js');
 const { inlineStyleScoper } = require('./build-style-scoper.js');
+const { inlineImageWarp } = require('./build-image-warp.js');
 const { inlineAppCSS } = require('./build-app-css.js');
 const { inlineCanvasPayload } = require('./build-canvas-payload.js');
 const { stampPackageMembership } = require('./stamp-package-membership.js');
@@ -164,6 +165,7 @@ function updateUIHtml() {
   uiContent = inlineConfigUI(uiContent);
   uiContent = inlineImportResolver(uiContent);
   uiContent = inlineStyleScoper(uiContent);
+  uiContent = inlineImageWarp(uiContent);
   uiContent = inlineAppCSS(uiContent);
   uiContent = inlineVendors(uiContent);
   

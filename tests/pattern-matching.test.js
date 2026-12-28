@@ -118,6 +118,21 @@ test('wildcard replace keeps the surrounding text', () => {
   assert.equal(rename('prefix V4/x/Primary suffix', 'V4/*/Primary', 'done'), 'prefix done suffix');
 });
 
+test('a * in the replacement takes what the matching * in the find captured', () => {
+  const o = { matchCase: true };
+  assert.equal(
+    renameByPattern('heading (Inter)/Large/SemiBold', 'heading (Inter)/*/SemiBold', 'heading (Instrument Serif)/*/Regular', 0, 1, o),
+    'heading (Instrument Serif)/Large/Regular'
+  );
+  assert.equal(rename('V4/Brand/Primary', 'V4/*/Primary', 'V5/*/Main'), 'V5/Brand/Main');
+  assert.equal(rename('a/b/c', 'a/*/*', '*-*'), 'b-c', 'stars pair up by position');
+  assert.equal(rename('a/b/c', 'a/*/*', '*-*-*'), 'b-c-*', 'a * past the last capture stays literal');
+  assert.equal(rename('a/b/c', 'a/*/*', '$1+$2'), 'b+c', '$1 $2 read the same captures');
+  assert.equal(rename('a/b$&c/d', 'a/*/d', '*'), 'b$&c', 'captured text is not expanded again');
+  assert.equal(rename('x', '', '*'), '*', 'blank find leaves * alone');
+  assert.equal(rename('a/b', 'a/b', 'a/*'), 'a/*', 'no * in the find means a literal * in the replacement');
+});
+
 // ---------------------------------------------------------------------------
 // 4. Regex only when asked for
 // ---------------------------------------------------------------------------

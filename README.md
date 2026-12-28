@@ -57,11 +57,12 @@ General tools for layout, selection and the Figma API.
 
 | Script | Description |
 |--------|-------------|
-| **3D transform** | Rotates selected shapes around X, Y and Z with a field of view and pivot, and redraws them as vector outlines with true perspective. Optional copies along a direction and optional extrusion depth. |
+| **3D transform** | Rotates selected shapes around X, Y and Z with a field of view and pivot, and redraws them as vector outlines with true perspective, image fills included. Optional copies along a direction and optional extrusion depth. |
 | **Change case** | Renames canvas layers, components, variants, styles, and variables to a chosen case style (including hyphenated and ALL CAPS forms). |
 | **Comments to annotations** | Reads Figma comments via the REST API and converts them into annotations. Useful when duplicating designs across files, as comments don't carry over. The script preserves comment positions by creating hidden anchors (since comments are usually attached to the root frame, not individual elements). Requires a Read Comments API token. |
 | **Duplicate component** | Creates new definitions of selected components or component sets beside the originals. |
 | **Frame or auto layout selected** | Wraps (or unwraps) each selected layer in new frames or auto-layout containers individually. |
+| **Rasterize layers** | Renders selected layers to high-resolution images, shaders and effects included, and keeps each original next to its image, hidden by default. |
 | **Relink local component instances** | Relinks instances to the canonical local component when several definitions share the same name. |
 | **Remove unnecessary nesting** | Detects and removes redundant wrapper frames (e.g. wrappers with only one child). Optionally normalizes wrappers (e.g. combining padding-x on wrapper 1 and padding-y on wrapper 2 into a single wrapper). |
 | **Scale or resize elements** | Scales or resizes selected nodes by factor, ratio, or explicit dimensions (e.g. resize all selected to 16:9 with a width of 640px). |

@@ -45,7 +45,7 @@
 // | --- | --- |
 // | **Search in**<br>`searchIn` | Optional scope filter (see above). Empty = all variables. |
 // | **Search for**<br>`searchFor` | Pattern to find in the variable name. Empty replaces the whole name. |
-// | **Replace with**<br>`replaceWith` | Replacement string; may use `$&`, capture groups, and counters. |
+// | **Replace with**<br>`replaceWith` | Replacement string; may use `*`, `$&`, capture groups, and counters. A `*` pastes back what the same-position `*` in Search for matched. |
 // | **Use regular expression**<br>`useRegex` | Treat Search in and Search for as regular expressions rather than plain text with `*` wildcards. |
 // | **Batch replacement**<br>`batchReplacement` | Many renames in one run: one pair per line, search then replace after the comma. Overrides Search for and Replace with. |
 // @DOC_END
@@ -75,7 +75,7 @@ var __codefigPanel = {
     { key: "searchFor", type: "string", placeholder: "50" },
     { key: "replaceWith", type: "string", placeholder: "050" },
     { type: "paragraph", attachTo: "previous",
-      text: "Leave **Search for** empty to replace the whole name. In the replacement, `$&` is the text that\nmatched, `$1` a capture group, `$n` counts up and `$N` counts down." },
+      text: "Leave **Search for** empty to replace the whole name. In the replacement, each `*` is the text the matching `*` in **Search for** caught, `$&` is the text that\nmatched, `$1` a capture group, `$n` counts up and `$N` counts down." },
     { key: "useRegex", type: "boolean", label: "Use regular expression" },
     { type: "paragraph", attachTo: "previous",
       text: "Reads **Search in** and **Search for** as regular expressions rather than plain text with `*` wildcards." },

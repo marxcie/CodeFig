@@ -26,9 +26,10 @@
 // | `(\\w+)-(\\d+)` | A regular expression, only when **Use regular expression** is on. |
 // | (blank) | Empty Search in matches every style; empty Search for replaces the entire name. |
 //
-// Brackets and parens are literal text unless regex mode is on. `$&` and capture groups work in
-// the replacement; counters like `$n` are not useful here because each binding is rewritten on
-// its own (the counter stays 1).
+// Brackets and parens are literal text unless regex mode is on. In the replacement, a `*` pastes back
+// what the same-position `*` in Search for matched (`heading (Inter)/*/SemiBold` → `heading (Serif)/*/Regular`
+// keeps the middle segment). `$&` and capture groups work too; counters like `$n` are not useful here
+// because each binding is rewritten on its own (the counter stays 1).
 //
 // ## Configuration options
 //
@@ -38,7 +39,7 @@
 // | --- | --- |
 // | **Search in**<br>`searchIn` | Optional: only try to rebind when the current style name contains this. Empty = all styles. |
 // | **Search for**<br>`searchFor` | Pattern applied to the current style name. Empty replaces the whole name. |
-// | **Replace with**<br>`replaceWith` | Replacement string; may use `$&` and capture groups. |
+// | **Replace with**<br>`replaceWith` | Replacement string; may use `*`, `$&` and capture groups. A `*` pastes back what the same-position `*` in Search for matched. |
 // | **Use regular expression**<br>`useRegex` | Treat Search in and Search for as regular expressions rather than plain text with `*` wildcards. |
 // | **Batch replacement**<br>`batchReplacement` | Many rebinds in one run: one pair per line, search then replace after the comma. Overrides Search for and Replace with. |
 // @DOC_END
@@ -72,7 +73,7 @@ var __codefigPanel = {
     { key: "searchFor", type: "string", placeholder: "Text V1" },
     { key: "replaceWith", type: "string", placeholder: "Text V2" },
     { type: "paragraph", attachTo: "previous",
-      text: "Leave **Search for** empty to replace the whole name. In the replacement, `$&` is the text that\nmatched, and `$1` `$2` are capture groups when **Use regular expression** is on." },
+      text: "Leave **Search for** empty to replace the whole name. In the replacement, each `*` is the text the matching `*` in **Search for** caught, `$&` is the text that\nmatched, and `$1` `$2` are capture groups when **Use regular expression** is on." },
     { key: "useRegex", type: "boolean", label: "Use regular expression" },
     { type: "paragraph", attachTo: "previous",
       text: "Reads **Search in** and **Search for** as regular expressions rather than plain text with `*` wildcards." },
